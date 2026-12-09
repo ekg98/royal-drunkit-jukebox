@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.6.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.6.1 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.

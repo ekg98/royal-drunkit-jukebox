@@ -455,6 +455,7 @@
         <button class="pillbtn" id="demoRefill" type="button">Demo: refill credits</button>
         <button class="pillbtn" id="hostLock" type="button">Lock host</button>
       </div>
+      <p class="hint" id="libMsg"></p>
       <p class="hint" id="scanMsg" hidden></p>
       <p class="hint" id="tidyMsg" hidden></p>
       <p class="hint" id="banMsg" hidden></p>
@@ -566,7 +567,7 @@
   var loaded = false;
   var libVersion = -1;
   var popularIds = [];
-  var PAGE_VERSION = '0.6.0';
+  var PAGE_VERSION = '0.6.1';
   /* The arcade's name comes from the jukebox's settings (arcade_name); this is the default. */
   var arcadeName = 'The Royal Drunkit';
   function setArcadeName(name) {
@@ -630,6 +631,7 @@
       a.genre = best || 'Unknown';
       return a;
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    refreshLibMsg();
     POP = LIVE ? popFromIds() : SONGS.slice().sort(function (a, b) { return b.plays - a.plays; }).slice(0, 12);
     FRESH = SONGS.slice().sort(function (a, b) { return a.added - b.added; }).slice(0, 12);
   }
@@ -1593,6 +1595,16 @@
     fillModeDec();
     syncModeControls();
   }
+  /* How big the whole jukebox is: every song the host can see, including the never-play list. */
+  function refreshLibMsg() {
+    var box = $('libMsg');
+    if (!box) return;
+    var total = RAW.length, banned = 0, artists = Object.create(null), n = 0;
+    RAW.forEach(function (s) { if (s.banned) banned++; if (!(s.artist in artists)) { artists[s.artist] = 1; n++; } });
+    var t = 'Library: ' + total.toLocaleString() + (total === 1 ? ' song' : ' songs') + ' by ' + n.toLocaleString() + (n === 1 ? ' artist' : ' artists');
+    if (banned) t += ' (' + banned.toLocaleString() + ' on the never-play list)';
+    box.textContent = total ? t + '.' : 'Library: no songs yet.';
+  }
   function scanText() {
     var sc = state.scan;
     if (!sc) return '';
@@ -1628,6 +1640,7 @@
     $('credMaxSel').disabled = state.freePlay; $('refillSel').disabled = state.freePlay;
     $('votesSel').value = String(state.voteNeed); $('attractSel').value = String(state.attractMin);
     $('sceneSel').value = sceneMode; $('tvBgSel').value = tvMode; $('vizSel').value = vizMode;
+    refreshLibMsg();
     var scanMsg = $('scanMsg');
     scanMsg.textContent = scanText();
     scanMsg.hidden = !LIVE || !scanMsg.textContent;

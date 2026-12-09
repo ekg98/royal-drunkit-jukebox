@@ -8,6 +8,10 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.6.1 - 2026-12-09
+- The Host panel shows the size of the whole jukebox: "Library: 1,248 songs by 97 artists (3 on the never-play list)."
+  It updates after a scan or a Tidy run.
+
 ## 0.6.0 - 2026-12-09
 - **Party mode can combine a genre with a decade.** Pick a genre night, then use *Only from this decade* in the Host panel,
   for example Country night + 80s. The Host panel shows how many songs match, and warns when none do (auto-fill then
