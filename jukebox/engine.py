@@ -49,6 +49,25 @@ def _boolean(value):
     return value
 
 
+def parse_mode(mode: str) -> tuple[str | None, str | None] | None:
+    """A party mode is "all", "gen:Country", "dec:80s", or both together: "gen:Country|dec:80s".
+    Returns (genre, decade), or None when the text is not a mode at all."""
+    if mode == "all":
+        return None, None
+    genre = decade = None
+    for part in mode.split("|"):
+        kind, _, value = part.partition(":")
+        if not value:
+            return None
+        if kind == "gen" and genre is None:
+            genre = value
+        elif kind == "dec" and decade is None:
+            decade = value
+        else:
+            return None
+    return genre, decade
+
+
 def _text(value):
     if not isinstance(value, str) or not value or len(value) > 80:
         raise ValueError("must be short text")
@@ -157,6 +176,16 @@ class Engine:
             options.append({"id": f"gen:{genre}", "label": label, "group": "Genres"})
         return options
 
+    def _mode_is_available(self, mode: str) -> bool:
+        if mode == "all":
+            return True
+        parts = parse_mode(mode)
+        if parts is None:
+            return False
+        ids = {m["id"] for m in self.mode_options()}
+        genre, decade = parts
+        return (genre is None or f"gen:{genre}" in ids) and (decade is None or f"dec:{decade}" in ids)
+
     def update_settings(self, changes: dict) -> None:
         with self.lock:
             clean = {}
@@ -167,7 +196,7 @@ class Engine:
                     clean[key] = SETTING_SPECS[key][1](value)
                 except ValueError as exc:
                     raise EngineError("bad_setting", f"{key} {exc}")
-            if "mode" in clean and clean["mode"] not in {m["id"] for m in self.mode_options()}:
+            if "mode" in clean and not self._mode_is_available(clean["mode"]):
                 raise EngineError("bad_setting", "That party mode is not available for this library.")
             self.settings.update(clean)
             if "volume" in clean:
@@ -397,11 +426,11 @@ class Engine:
     # ---------- playback flow ----------
 
     def _mode_allows(self, song: dict) -> bool:
-        kind, _, value = self.settings["mode"].partition(":")
-        if kind == "dec":
-            return decade_label(song["year"]) == value
-        if kind == "gen":
-            return song["genre"].lower() == value.lower()
+        genre, decade = parse_mode(self.settings["mode"]) or (None, None)
+        if decade is not None and decade_label(song["year"]) != decade:
+            return False
+        if genre is not None and song["genre"].lower() != genre.lower():
+            return False
         return True
 
     def _pick_auto(self) -> int | None:

@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.5.9 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.6.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
@@ -99,6 +99,7 @@ Relative folders in `config.toml` are relative to the file's own folder.
 | Master volume | 0 to 100 (mpv's volume) | 75 |
 | Guest play | Credits, or Free play | Credits |
 | Party mode | Anything goes, a decade night, or a genre night (only the decades and genres your library has) | Anything goes |
+| Only from this decade | With a genre night picked, narrow it to one decade, for example Country night + 80s. If nothing matches, auto-fill plays anything | Any decade |
 | Auto-fill when the queue is empty | on / off | on |
 | Guests' thumbs change what auto-fill picks | on / off | on |
 | Guests can rate songs and see ratings | on / off | on |
@@ -189,7 +190,7 @@ Keep songs (or whole albums) from ever playing, for example the one nobody wants
 - Guests get 3 credits (max 5, one new credit every 2 minutes). Add = 1 credit, Play next = 2. Host can switch to **free play**.
 - A guest's phone is remembered by a random id kept in the browser; the host's session lasts 12 hours.
 - Queue holds 10 songs, no duplicates, 3 votes skip the current song. When the queue is empty, auto-fill picks songs
-  that fit the party mode (any decade or genre in your library) and avoids recent repeats.
+  that fit the party mode (a decade, a genre, or a genre within a decade) and avoids recent repeats.
 - Settings changed in the Host panel are saved in the data folder.
 - Wrong host PINs: 5 tries, then a one-minute lockout.
 - Anyone on your Wi-Fi can open the page. Do not expose it to the internet.

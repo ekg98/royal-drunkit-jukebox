@@ -259,6 +259,33 @@ class AutofillTest(unittest.TestCase):
             genres.add(engine.lib.get(engine.current["id"])["genre"])
         self.assertEqual(genres, {"Dance"})
 
+    def test_party_mode_can_combine_a_genre_with_a_decade(self):
+        engine = self.make(mode="gen:Rock|dec:80s")
+        engine.tick()
+        picks = {engine.current["id"]}
+        for _ in range(12):
+            engine.control("skip")
+            picks.add(engine.current["id"])
+        songs = [engine.lib.get(i) for i in picks]
+        self.assertEqual({s["genre"] for s in songs}, {"Rock"})
+        self.assertEqual({decade_label(s["year"]) for s in songs}, {"80s"})
+        self.assertEqual(picks, {1, 7})                      # Neon Rain (1985) and Tilt (1989), not Strobe (Dance) or Old School (70s)
+
+    def test_combined_mode_is_checked_and_saved(self):
+        engine = self.make()
+        engine.update_settings({"mode": "dec:80s|gen:Rock"})  # order does not matter
+        self.assertEqual(engine.settings["mode"], "dec:80s|gen:Rock")
+        for bad in ("gen:Rock|gen:Pop", "gen:Rock|dec:1800s", "gen:Jazz|dec:80s", "gen:Rock|", "gen:Rock|dec:80s|x:1", "bogus"):
+            with self.assertRaises(EngineError, msg=bad):
+                engine.update_settings({"mode": bad})
+        self.assertEqual(engine.settings["mode"], "dec:80s|gen:Rock")
+
+    def test_a_combination_with_no_matching_songs_falls_back_to_anything(self):
+        engine = self.make()
+        engine.update_settings({"mode": "gen:Country|dec:80s"})   # a Country song exists, but from the 90s
+        engine.tick()
+        self.assertIsNotNone(engine.current)
+
     def test_a_mode_with_no_matching_songs_falls_back_to_anything(self):
         engine = self.make()
         engine.lib._songs[:] = [s for s in engine.lib._songs if s["genre"] != "Country"]

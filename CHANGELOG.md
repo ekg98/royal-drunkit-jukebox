@@ -8,6 +8,11 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.6.0 - 2026-12-09
+- **Party mode can combine a genre with a decade.** Pick a genre night, then use *Only from this decade* in the Host panel,
+  for example Country night + 80s. The Host panel shows how many songs match, and warns when none do (auto-fill then
+  plays anything, as before). Existing saved party modes keep working.
+
 ## 0.5.9 - 2026-11-26
 - Added the MIT `LICENSE` and a `.gitignore` (keeps `config.toml`, `data/` and your music out of GitHub).
 

@@ -423,6 +423,8 @@
           <button class="chip" id="modeFree" type="button" aria-pressed="false">Free play</button>
         </div></div>
       <div class="field"><label for="modeSel">Party mode</label><select class="search" id="modeSel"></select></div>
+      <div class="field"><label for="modeDec">Only from this decade (genre nights)</label><select class="search" id="modeDec"></select></div>
+      <p class="hint" id="modeInfo" hidden></p>
       <div class="field"><label for="autoSel">Auto-fill when the queue is empty</label><input id="autoSel" type="checkbox" checked></div>
       <div class="field" id="ratingAutoField"><label for="ratingAutoSel">Guests' thumbs change what auto-fill picks</label><input id="ratingAutoSel" type="checkbox" checked></div>
       <div class="field" id="showRatingsField"><label for="showRatingsSel">Guests can rate songs and see ratings</label><input id="showRatingsSel" type="checkbox" checked></div>
@@ -564,7 +566,7 @@
   var loaded = false;
   var libVersion = -1;
   var popularIds = [];
-  var PAGE_VERSION = '0.5.9';
+  var PAGE_VERSION = '0.6.0';
   /* The arcade's name comes from the jukebox's settings (arcade_name); this is the default. */
   var arcadeName = 'The Royal Drunkit';
   function setArcadeName(name) {
@@ -825,9 +827,23 @@
     return state.current === id || state.queue.some(function (it) { return it.id === id; });
   }
   function realCount() { return state.queue.filter(function (it) { return !it.auto; }).length; }
+  /* A party mode is "all", "gen:Country", "dec:80s", or both together: "gen:Country|dec:80s". */
+  function modeParts(mode) {
+    var g = '', d = '';
+    String(mode || 'all').split('|').forEach(function (p) {
+      if (p.indexOf('gen:') === 0) g = p.slice(4); else if (p.indexOf('dec:') === 0) d = p.slice(4);
+    });
+    return { g: g, d: d };
+  }
+  function modeId(g, d) { return g && d ? 'gen:' + g + '|dec:' + d : g ? 'gen:' + g : d ? 'dec:' + d : 'all'; }
+  function modeTest(mode) {
+    var p = modeParts(mode);
+    return function (s) { return (!p.g || s.genre === p.g) && (!p.d || s.decade === p.d); };
+  }
   function randomFromMode() {
-    var test = MODES[state.mode].test;
+    var test = modeTest(state.mode);
     var pool = SONGS.filter(function (s) { return !s.banned && test(s) && !inQueue(s.id); });
+    if (!pool.length) pool = SONGS.filter(function (s) { return !s.banned && !inQueue(s.id); });   // never go silent over a mode
     if (!pool.length) return null;
     if (state.ratingAuto) {                                   // same rule as the real jukebox
       var weights = pool.map(function (s) { return Math.max(0.15, Math.min(4, 1 + 0.5 * scoreOf(s.id))); });
@@ -1532,8 +1548,35 @@
 
   /* ---------- host panel ---------- */
   var lastFocus = null;
-  var modeSel = $('modeSel');
-  function modeLabel(id) { return MODES[id] ? MODES[id].label : id; }
+  var modeSel = $('modeSel'), modeDec = $('modeDec'), modeInfo = $('modeInfo');
+  function modeLabel(id) {
+    var p = modeParts(id);
+    if (p.g && p.d) { var base = MODES['gen:' + p.g]; return (base ? base.label : p.g + ' night') + ', ' + p.d + ' only'; }
+    return MODES[id] ? MODES[id].label : id;
+  }
+  function fillModeDec() {
+    modeDec.textContent = '';
+    var any = el('option', null, 'Any decade'); any.value = ''; modeDec.appendChild(any);
+    Object.keys(MODES).forEach(function (k) {
+      if (MODES[k].group !== 'Decades') return;
+      var o = el('option', null, k.slice(4)); o.value = k.slice(4); modeDec.appendChild(o);
+    });
+  }
+  function syncModeControls() {
+    var p = modeParts(state.mode);
+    modeSel.value = p.g ? 'gen:' + p.g : p.d ? 'dec:' + p.d : 'all';
+    modeDec.value = p.g ? p.d : '';
+    modeDec.disabled = !p.g;
+    modeDec.title = p.g ? '' : 'Pick a genre night above to narrow it to a decade.';
+    var info = '';
+    if (p.g || p.d) {
+      var test = modeTest(state.mode), n = 0;
+      SONGS.forEach(function (s) { if (!s.banned && test(s)) n++; });
+      info = n ? n.toLocaleString() + (n === 1 ? ' song matches' : ' songs match') + ' this party mode.'
+               : 'No songs match this mix, so auto-fill will play anything.';
+    }
+    modeInfo.textContent = info; modeInfo.hidden = !info;
+  }
   function fillModeSelect() {
     modeSel.textContent = '';
     var groups = {};
@@ -1547,7 +1590,8 @@
       }
       groups[m.group].appendChild(o);
     });
-    modeSel.value = state.mode;
+    fillModeDec();
+    syncModeControls();
   }
   function scanText() {
     var sc = state.scan;
@@ -1577,7 +1621,7 @@
     $('hostControls').hidden = !state.host;
     $('hostPlay').textContent = state.playing ? 'Pause' : 'Play';
     if (document.activeElement !== $('vol')) { $('vol').value = state.volume; $('volTxt').textContent = state.volume; }
-    modeSel.value = state.mode; $('autoSel').checked = state.autofill;
+    syncModeControls(); $('autoSel').checked = state.autofill;
     $('credMaxSel').value = String(state.creditMax); $('refillSel').value = String(state.refillMin);
     $('modeCredits').setAttribute('aria-pressed', String(!state.freePlay));
     $('modeFree').setAttribute('aria-pressed', String(state.freePlay));
@@ -1686,13 +1730,21 @@
     state.volume = +e.target.value; $('volTxt').textContent = state.volume;
     if (LIVE) { clearTimeout(volTimer); volTimer = setTimeout(function () { setSetting({ volume: state.volume }); }, 150); }
   });
-  modeSel.addEventListener('change', function () {
+  function pickMode(id) {
     if (LIVE) {
-      var picked = modeSel.value;
-      setSetting({ mode: picked }).then(function (d) { if (d.ok) toast('Party mode: ' + modeLabel(picked)); });
+      setSetting({ mode: id }).then(function (d) { if (d.ok) toast('Party mode: ' + modeLabel(id)); else syncModeControls(); });
       return;
     }
-    state.mode = modeSel.value; dropAuto(); renderAll(); toast('Party mode: ' + modeLabel(state.mode));
+    state.mode = id; dropAuto(); renderAll(); syncModeControls(); toast('Party mode: ' + modeLabel(id));
+  }
+  modeSel.addEventListener('change', function () {
+    var picked = modeSel.value, cur = modeParts(state.mode);
+    pickMode(picked.indexOf('gen:') === 0 && cur.d ? modeId(picked.slice(4), cur.d) : picked);   // a genre night keeps its decade
+  });
+  modeDec.addEventListener('change', function () {
+    var cur = modeParts(state.mode);
+    if (!cur.g) { syncModeControls(); return; }
+    pickMode(modeId(cur.g, modeDec.value));
   });
   $('autoSel').addEventListener('change', function (e) {
     if (LIVE) { setSetting({ autofill: e.target.checked }); return; }
