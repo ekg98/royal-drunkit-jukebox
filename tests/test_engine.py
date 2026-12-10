@@ -364,10 +364,10 @@ class HostAndSettingsTest(unittest.TestCase):
             path = Path(tmp) / "settings.json"
             path.write_text("{not json")
             engine = Engine(FakeLibrary(), ManualPlayer(), path, "4321")
-            self.assertEqual(engine.settings["volume"], 75)
+            self.assertEqual(engine.settings["volume"], 100)
             path.write_text(json.dumps({"volume": 9000, "free_play": True}))
             engine = Engine(FakeLibrary(), ManualPlayer(), path, "4321")
-            self.assertEqual((engine.settings["volume"], engine.settings["free_play"]), (75, True))
+            self.assertEqual((engine.settings["volume"], engine.settings["free_play"]), (100, True))
 
     def test_lowering_the_credit_maximum_trims_guests(self):
         engine, _, _ = make_engine()

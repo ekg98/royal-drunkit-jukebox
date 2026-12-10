@@ -8,6 +8,10 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.8.1 - 2026-12-10
+- The Master volume now starts at 100 on a new install (it was 75). Your computer's own volume still applies on top.
+  If you already have a saved setting in the data folder (`settings.json`), the jukebox keeps what you chose.
+
 ## 0.8.0 - 2026-12-10
 - Quiet hours and a maximum volume. In `config.toml`: `quiet_hours = true`, `quiet_start`, `quiet_end` (for example
   `"11am"` and `"8pm"`, or across midnight), `quiet_volume` and `max_volume`. Off by default; guests cannot change the

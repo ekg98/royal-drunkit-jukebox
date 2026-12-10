@@ -65,7 +65,7 @@ class NullPlayer(Player):
 
     def __init__(self, song_seconds: float | None = None, clock=time.monotonic):
         self.song_seconds = song_seconds
-        self.volume = 75
+        self.volume = 100
         self._clock = clock
         self._duration = 0.0
         self._offset = 0.0
@@ -114,7 +114,7 @@ class MpvPlayer(Player):
 
     name = "mpv"
 
-    def __init__(self, binary: list[str] | None = None, audio_device: str | None = None, volume: int = 75,
+    def __init__(self, binary: list[str] | None = None, audio_device: str | None = None, volume: int = 100,
                  env: dict | None = None):
         if binary:
             self._cmd = list(binary)

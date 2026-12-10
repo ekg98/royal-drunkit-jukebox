@@ -422,7 +422,7 @@
         <button class="pillbtn" id="hostSkip" type="button">Skip now</button>
         <button class="pillbtn" id="hostClear" type="button">Clear queue</button>
       </div>
-      <div class="field"><label for="vol">Master volume</label><input id="vol" type="range" min="0" max="100" value="75"><b id="volTxt">75</b></div>
+      <div class="field"><label for="vol">Master volume</label><input id="vol" type="range" min="0" max="100" value="100"><b id="volTxt">100</b></div>
       <p class="hint" id="volNow"></p>
       <div class="field" id="quietField"><span id="quietLbl"><b>Quiet mode</b></span>
         <div class="seg" role="group" aria-labelledby="quietLbl">
@@ -580,7 +580,7 @@
   var loaded = false;
   var libVersion = -1;
   var popularIds = [];
-  var PAGE_VERSION = '0.8.0';
+  var PAGE_VERSION = '0.8.1';
   /* The arcade's name comes from the jukebox's settings (arcade_name); this is the default. */
   var arcadeName = 'The Royal Drunkit';
   function setArcadeName(name) {
@@ -723,7 +723,7 @@
     current: null, currentAuto: false, progress: 0, playing: false, pos: 0,
     queue: [], queueMax: 10,
     votes: 0, voted: false,
-    host: false, voteNeed: 3, autofill: true, mode: 'all', volume: 75,
+    host: false, voteNeed: 3, autofill: true, mode: 'all', volume: 100,
     credits: 3, creditMax: 5, refillMin: 2, nextCredit: 0, freePlay: false, scan: null, tidy: null, version: '', showRatings: true, ratingAuto: true, disliked: false, hostSettings: null, bannedCount: 0, banned: false,
     attractMin: 2,
     q: '', genre: 'All', decade: 'All', aLetter: '', artist: '', stash: null, letter: '', sort: 'az', limit: PAGE,

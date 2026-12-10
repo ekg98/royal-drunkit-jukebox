@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.8.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.8.1 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
@@ -102,7 +102,7 @@ Relative folders in `config.toml` are relative to the file's own folder.
 
 | Setting | Choices | Default |
 |---|---|---|
-| Master volume | 0 to 100 (mpv's volume) | 75 |
+| Master volume | 0 to 100 (mpv's volume; 100 = the song at its full recorded level, your computer's volume still applies on top) | 100 |
 | Guest play | Credits, or Free play | Credits |
 | Party mode | Anything goes, a decade night, or a genre night (only the decades and genres your library has) | Anything goes |
 | Only from this decade | With a genre night picked, narrow it to one decade, for example Country night + 80s. If nothing matches, auto-fill plays anything | Any decade |

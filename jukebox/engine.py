@@ -77,7 +77,7 @@ def _text(value):
 
 # setting name -> (default, validator)
 SETTING_SPECS = {
-    "volume": (75, _int_range(0, 100)),
+    "volume": (100, _int_range(0, 100)),
     "autofill": (True, _boolean),
     "mode": ("all", _text),
     "credit_max": (5, _int_range(1, 20)),
