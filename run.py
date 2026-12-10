@@ -11,7 +11,7 @@ import socket
 import sys
 
 from jukebox import __version__
-from jukebox.config import DEFAULT_PIN, ROOT, load
+from jukebox.config import DEFAULT_PIN, ROOT, fmt_clock, load
 from jukebox.engine import Engine
 from jukebox.library import Library
 from jukebox.player import MpvPlayer, NullPlayer, PlayerUnavailable, list_audio_devices
@@ -77,6 +77,11 @@ def main() -> int:
     engine = Engine(library, player, config.data_dir / "settings.json", config.host_pin)
     engine.name = config.arcade_name
     engine.kiosk_idle_minutes = config.kiosk_idle_minutes
+    engine.quiet_enabled = config.quiet_hours
+    engine.quiet_start = config.quiet_start
+    engine.quiet_end = config.quiet_end
+    engine.quiet_volume = config.quiet_volume
+    engine.max_volume = config.max_volume
     engine.tidy = Tidy(library, contact=config.contact)
     engine.start()
     app = create_app(engine, library, ROOT / "static")
@@ -94,6 +99,11 @@ def main() -> int:
     address = lan_address()
     if address:
         print(f"Phones and tablets on your Wi-Fi open:      http://{address}:{config.port}")
+    if config.quiet_hours:
+        print(f"Quiet hours: {fmt_clock(config.quiet_start)} to {fmt_clock(config.quiet_end)}, volume held at "
+              f"{config.quiet_volume} or lower.")
+    if config.max_volume < 100:
+        print(f"Maximum volume: {config.max_volume}.")
     print("Press Ctrl+C to stop.")
     try:
         app.run(host=config.host, port=config.port, threaded=True, use_reloader=False)

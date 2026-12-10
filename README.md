@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.7.2 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.8.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
@@ -88,6 +88,10 @@ There are five places to change how the jukebox behaves. Later ones win over ear
 | `host_pin` | Same as `--pin`. Change it. | `"1234"` |
 | `arcade_name` | Same as `--name` | `"The Royal Drunkit"` |
 | `kiosk_idle_minutes` | Same as `--kiosk-idle-minutes` | `3` |
+| `quiet_hours` | `true` turns on [quiet hours](#quiet-hours-and-maximum-volume) | `false` |
+| `quiet_start`, `quiet_end` | When quiet hours begin and end: `"11:00"`, `"20:00"`, `"11am"` or `"8pm"` | 11 AM to 8 PM |
+| `quiet_volume` | The loudest the jukebox plays during quiet hours (0 to 100) | `40` |
+| `max_volume` | The Master volume slider can never go above this (0 to 100) | `100` (no limit) |
 | `audio_device` | Same as `--audio-device` | system default |
 | `simulate` | `true` = no sound (same as `--simulate`) | `false` |
 | `contact` | Your email or web page, sent to MusicBrainz by "Tidy my library" as a courtesy | empty |
@@ -195,6 +199,32 @@ Keep songs (or whole albums) from ever playing, for example the one nobody wants
 - The list is kept in the jukebox's data folder and survives rescans and restarts. If you move or rename a song file,
   the jukebox sees it as a new song, so ban it again.
 
+## Quiet hours and maximum volume
+
+Only the host can change the volume; guests have no volume control. These two settings only ever make the jukebox
+quieter, so the afternoon can stay mellow and the party can come to life later.
+
+- **Quiet hours** are off until you turn them on in `config.toml`:
+
+  ```toml
+  quiet_hours = true
+  quiet_start = "11:00"   # or "11am"
+  quiet_end = "20:00"     # or "8pm"
+  quiet_volume = 40
+  ```
+
+  From the start time until the end time the jukebox plays no louder than `quiet_volume`. Your Master volume
+  setting is left alone and is never raised: if it is already lower than the quiet volume, it stays where it is.
+  When the window ends the volume returns by itself. A window may cross midnight (`"10pm"` to `"8am"`). The
+  times are the jukebox computer's clock. Restart the jukebox after editing `config.toml`.
+- **Maximum volume** (`max_volume = 85`) is a ceiling for the Master volume slider, quiet hours or not.
+- **In the Host panel**, under Master volume, a line says whether quiet hours are on, their times, and what volume
+  you are playing at right now. **Quiet mode** has three buttons: *Follow schedule* (the normal state), *Quiet now*
+  (go quiet right away, even outside the window or with quiet hours off) and *Normal now* (full Master volume
+  during the window, for when the party starts early). *Quiet now* and *Normal now* hold until the schedule next
+  changes (the start or end time) or until you press *Follow schedule*, so the schedule is never switched off by
+  accident. A restart also returns to *Follow schedule*.
+
 ## Tablet kiosk mode
 
 For a tablet that stays in the room so guests can pick songs without a phone. It is two layers: the **page** (kiosk mode,
@@ -244,7 +274,7 @@ jukebox prints when it starts (for example `192.168.1.20`), the same one phones 
 python -m unittest discover -s tests -t .
 ```
 
-(140 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
+(170 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
 
 ## Layout
 

@@ -28,3 +28,16 @@ host_pin = "1234"
 # without a touch, ready for the next guest. 0 turns that off. 1 to 60; the default is 3.
 # An address like /?kiosk=1&idle=5 overrides this for that one tablet.
 # kiosk_idle_minutes = 3
+
+# Volume limits. These only ever make the jukebox quieter; guests never see a volume control.
+#
+# Maximum volume (0 to 100). The Host panel's Master volume slider can never go above it. Default 100 (no limit).
+# max_volume = 85
+#
+# Quiet hours: during this window the jukebox plays no louder than quiet_volume, so the afternoon stays mellow
+# and the party can come to life after the window ends. Times can be written 11:00, 20:00, 11am or 8pm. A window
+# that crosses midnight works too (for example 10pm to 8am). Off unless quiet_hours = true.
+# quiet_hours = true
+# quiet_start = "11:00"
+# quiet_end = "20:00"
+# quiet_volume = 40

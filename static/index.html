@@ -423,6 +423,13 @@
         <button class="pillbtn" id="hostClear" type="button">Clear queue</button>
       </div>
       <div class="field"><label for="vol">Master volume</label><input id="vol" type="range" min="0" max="100" value="75"><b id="volTxt">75</b></div>
+      <p class="hint" id="volNow"></p>
+      <div class="field" id="quietField"><span id="quietLbl"><b>Quiet mode</b></span>
+        <div class="seg" role="group" aria-labelledby="quietLbl">
+          <button class="chip" id="quietAuto" type="button" aria-pressed="true">Follow schedule</button>
+          <button class="chip" id="quietOn" type="button" aria-pressed="false">Quiet now</button>
+          <button class="chip" id="quietOff" type="button" aria-pressed="false">Normal now</button>
+        </div></div>
       <div class="field"><span id="guestModeLbl"><b>Guest play</b></span>
         <div class="seg" role="group" aria-labelledby="guestModeLbl">
           <button class="chip" id="modeCredits" type="button" aria-pressed="true">Credits</button>
@@ -573,7 +580,7 @@
   var loaded = false;
   var libVersion = -1;
   var popularIds = [];
-  var PAGE_VERSION = '0.7.2';
+  var PAGE_VERSION = '0.8.0';
   /* The arcade's name comes from the jukebox's settings (arcade_name); this is the default. */
   var arcadeName = 'The Royal Drunkit';
   function setArcadeName(name) {
@@ -1634,11 +1641,50 @@
     }
     return 'Looks up missing cover art, years and genres online. Your music files are never changed, and nothing you already have is replaced.';
   }
+  /* Quiet hours and the maximum volume. The schedule lives in config.toml; here the host sees it and can override it. */
+  var demoQuiet = { enabled: true, start: 11 * 60, end: 20 * 60, volume: 40, override: null };
+  function clock12(hhmm) {
+    var p = String(hhmm).split(':'), h = +p[0], m = +p[1] || 0;
+    return ((h % 12) || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? ' AM' : ' PM');
+  }
+  function minutesToHHMM(n) { return (n < 600 ? '0' : '') + Math.floor(n / 60) + ':' + (n % 60 < 10 ? '0' : '') + (n % 60); }
+  function volInfo() {
+    if (LIVE) return state.vinfo || null;
+    var q = demoQuiet, d = new Date(), m = d.getHours() * 60 + d.getMinutes(), sched = false;
+    if (q.enabled && q.start !== q.end) sched = q.start < q.end ? (m >= q.start && m < q.end) : (m >= q.start || m < q.end);
+    var quiet = sched;
+    if (q.override) { if (q.override.was === sched) quiet = q.override.quiet; else q.override = null; }
+    return { master: state.volume, playing_at: quiet ? Math.min(state.volume, q.volume) : state.volume, max: 100, quiet_now: quiet,
+             override: q.override ? (q.override.quiet ? 'quiet' : 'normal') : 'auto', enabled: q.enabled,
+             start: minutesToHHMM(q.start), end: minutesToHHMM(q.end), quiet_volume: q.volume };
+  }
+  function renderVolume() {
+    var v = volInfo(), vol = $('vol'), note = $('volNow');
+    if (!v) { note.hidden = true; $('quietField').hidden = true; return; }
+    note.hidden = false; $('quietField').hidden = false;
+    vol.max = v.max;
+    if (state.volume > v.max) { state.volume = v.max; }
+    if (document.activeElement !== vol) { vol.value = state.volume; $('volTxt').textContent = state.volume; }
+    var t = v.enabled ? 'Quiet hours ' + clock12(v.start) + ' to ' + clock12(v.end) + ', volume ' + v.quiet_volume + ' or lower. '
+                      : 'Quiet hours are off (turn them on in config.toml). ';
+    t += v.quiet_now ? 'Quiet now: playing at ' + v.playing_at + '.' : 'Playing at ' + v.playing_at + '.';
+    if (v.max < 100) t += ' Maximum volume is ' + v.max + '.';
+    note.textContent = t;
+    $('quietAuto').setAttribute('aria-pressed', String(v.override === 'auto'));
+    $('quietOn').setAttribute('aria-pressed', String(v.override === 'quiet'));
+    $('quietOff').setAttribute('aria-pressed', String(v.override === 'normal'));
+  }
+  function pickQuiet(choice) {
+    if (LIVE) { setSetting({ quiet_override: choice }); return; }
+    demoQuiet.override = null;
+    if (choice !== 'auto') demoQuiet.override = { quiet: choice === 'quiet', was: volInfo().quiet_now };
+    renderVolume();
+  }
   function showHostView() {
     $('pinForm').hidden = state.host;
     $('hostControls').hidden = !state.host;
     $('hostPlay').textContent = state.playing ? 'Pause' : 'Play';
-    if (document.activeElement !== $('vol')) { $('vol').value = state.volume; $('volTxt').textContent = state.volume; }
+    renderVolume();
     syncModeControls(); $('autoSel').checked = state.autofill;
     $('credMaxSel').value = String(state.creditMax); $('refillSel').value = String(state.refillMin);
     $('modeCredits').setAttribute('aria-pressed', String(!state.freePlay));
@@ -1745,8 +1791,12 @@
     state.host = false; syncVisibility(); showHostView(); renderAll(); $('pin').focus();
   });
   var volTimer = 0;
+  $('quietAuto').addEventListener('click', function () { pickQuiet('auto'); });
+  $('quietOn').addEventListener('click', function () { pickQuiet('quiet'); });
+  $('quietOff').addEventListener('click', function () { pickQuiet('normal'); });
   $('vol').addEventListener('input', function (e) {
     state.volume = +e.target.value; $('volTxt').textContent = state.volume;
+    if (!LIVE) renderVolume();
     if (LIVE) { clearTimeout(volTimer); volTimer = setTimeout(function () { setSetting({ volume: state.volume }); }, 150); }
   });
   function pickMode(id) {
@@ -2632,7 +2682,7 @@
     }
     var sig = JSON.stringify([np && [np.id, np.auto, np.playing], st.queue, st.votes, st.voted, st.vote_need, st.credits.have,
       st.credits.max, st.free_play, st.queue_max, st.autofill, st.mode, st.host, st.settings || 0,
-      st.scan ? [st.scan.running, st.scan.done, st.scan.total, st.scan.last_report] : 0, st.tidy || 0, st.banned_count || 0, st.version || '', st.show_ratings]);
+      st.scan ? [st.scan.running, st.scan.done, st.scan.total, st.scan.last_report] : 0, st.tidy || 0, st.banned_count || 0, st.version || '', st.show_ratings, st.volume_info || 0]);
     if (sig === lastSig) return;
     lastSig = sig;
     state.current = np ? np.id : null;
@@ -2665,6 +2715,7 @@
     if (st.settings) {
       state.volume = st.settings.volume; state.refillMin = st.settings.refill_min;
     }
+    state.vinfo = st.volume_info || null;
     state.hostSettings = st.settings || null;
     state.scan = st.scan || null;
     state.tidy = st.tidy || null;

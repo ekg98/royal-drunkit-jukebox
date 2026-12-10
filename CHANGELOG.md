@@ -8,6 +8,13 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.8.0 - 2026-12-10
+- Quiet hours and a maximum volume. In `config.toml`: `quiet_hours = true`, `quiet_start`, `quiet_end` (for example
+  `"11am"` and `"8pm"`, or across midnight), `quiet_volume` and `max_volume`. Off by default; guests cannot change the
+  volume. The Host panel shows the current state and has *Follow schedule*, *Quiet now* and *Normal now* buttons.
+- The Master volume slider stops at the maximum volume, and quiet hours never raise a volume that is already lower.
+- 24 new tests (170 in all).
+
 ## 0.7.2 - 2026-12-10
 - The kiosk reset time is now a setting: `kiosk_idle_minutes = 3` in `config.toml` (or `--kiosk-idle-minutes N`), 1 to 60, and
   `0` turns the reset off. An address with `&idle=N` still overrides it for one tablet.

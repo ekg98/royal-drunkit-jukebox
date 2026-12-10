@@ -5,6 +5,7 @@ Values come from config.toml (if there is one) and are overridden by command-lin
 from __future__ import annotations
 
 import argparse
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,9 @@ DEFAULT_NAME = "The Royal Drunkit"
 MAX_NAME = 40
 DEFAULT_KIOSK_IDLE = 3
 MAX_KIOSK_IDLE = 60
+DEFAULT_QUIET_START = 11 * 60        # quiet hours, when turned on: 11 AM ...
+DEFAULT_QUIET_END = 20 * 60          # ... to 8 PM
+DEFAULT_QUIET_VOLUME = 40
 
 
 def clean_minutes(raw, default: int = DEFAULT_KIOSK_IDLE) -> int:
@@ -27,6 +31,53 @@ def clean_minutes(raw, default: int = DEFAULT_KIOSK_IDLE) -> int:
         return max(0, min(MAX_KIOSK_IDLE, int(float(raw))))
     except (TypeError, ValueError, OverflowError):
         return default
+
+
+def parse_clock(raw):
+    """A time of day as minutes after midnight, or None. Accepts 20:00, 8:30pm, 8pm, 11am and 8 PM."""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, int):
+        return raw * 60 if 0 <= raw <= 23 else None      # a bare 20 means 20:00
+    text = str(raw).strip().lower().replace(".", "").replace(" ", "")
+    match = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?(am|pm)?", text)
+    if not match:
+        return None
+    hour, minute, suffix = int(match.group(1)), int(match.group(2) or 0), match.group(3)
+    if minute > 59:
+        return None
+    if suffix:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if suffix == "pm" else 0)
+    elif hour > 23:
+        return None
+    return hour * 60 + minute
+
+
+def fmt_clock(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def clean_percent(raw, default: int) -> int:
+    """A volume from 0 to 100. Anything that is not a number gives the default."""
+    if raw is None or isinstance(raw, bool):
+        return default
+    try:
+        return max(0, min(100, int(float(raw))))
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def clean_flag(raw) -> bool:
+    if isinstance(raw, str):
+        return raw.strip().lower() in ("1", "true", "yes", "on")
+    return raw is True
+
+
+def _clock_or(raw, default: int) -> int:
+    minutes = parse_clock(raw)
+    return default if minutes is None else minutes
 
 
 def clean_name(raw) -> str:
@@ -51,6 +102,11 @@ class Config:
     contact: str = ""
     arcade_name: str = DEFAULT_NAME
     kiosk_idle_minutes: int = DEFAULT_KIOSK_IDLE
+    quiet_hours: bool = False
+    quiet_start: int = DEFAULT_QUIET_START      # minutes after midnight
+    quiet_end: int = DEFAULT_QUIET_END
+    quiet_volume: int = DEFAULT_QUIET_VOLUME
+    max_volume: int = 100
 
 
 def load(argv: list[str] | None = None) -> Config:
@@ -107,4 +163,9 @@ def load(argv: list[str] | None = None) -> Config:
         arcade_name=clean_name(args.name or values.get("arcade_name")),
         kiosk_idle_minutes=clean_minutes(args.kiosk_idle_minutes if args.kiosk_idle_minutes is not None
                                          else values.get("kiosk_idle_minutes")),
+        quiet_hours=clean_flag(values.get("quiet_hours", False)),
+        quiet_start=_clock_or(values.get("quiet_start"), DEFAULT_QUIET_START),
+        quiet_end=_clock_or(values.get("quiet_end"), DEFAULT_QUIET_END),
+        quiet_volume=clean_percent(values.get("quiet_volume"), DEFAULT_QUIET_VOLUME),
+        max_volume=clean_percent(values.get("max_volume"), 100),
     )

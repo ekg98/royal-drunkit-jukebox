@@ -18,7 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .config import DEFAULT_KIOSK_IDLE, DEFAULT_NAME
+from .config import (DEFAULT_KIOSK_IDLE, DEFAULT_NAME, DEFAULT_QUIET_END, DEFAULT_QUIET_START, DEFAULT_QUIET_VOLUME,
+                     fmt_clock)
 from .library import decade_label
 
 
@@ -120,6 +121,14 @@ class Engine:
         self.name = DEFAULT_NAME  # the arcade's name; run.py sets it from the settings
         self.kiosk_idle_minutes = DEFAULT_KIOSK_IDLE  # kiosk tablets go back to Home after this many quiet minutes (0 = never)
         self.tidy = None          # set by run.py: the "Tidy my library" helper
+        # Volume limits, set by run.py from config.toml (minutes after midnight for the times).
+        self.quiet_enabled = False
+        self.quiet_start = DEFAULT_QUIET_START
+        self.quiet_end = DEFAULT_QUIET_END
+        self.quiet_volume = DEFAULT_QUIET_VOLUME
+        self.max_volume = 100
+        self._quiet_override: tuple[bool, bool] | None = None   # (quiet?, what the schedule said when it was chosen)
+        self._applied_volume: int | None = None
         self.player = player
         self.host_pin = str(host_pin)
         self.clock = clock
@@ -187,8 +196,77 @@ class Engine:
         genre, decade = parts
         return (genre is None or f"gen:{genre}" in ids) and (decade is None or f"dec:{decade}" in ids)
 
+    # ---------- volume: the master volume, the maximum and quiet hours ----------
+
+    def _minutes_now(self) -> int:
+        t = time.localtime(self.clock())
+        return t.tm_hour * 60 + t.tm_min
+
+    def _scheduled_quiet(self) -> bool:
+        """Is the clock inside the quiet-hours window? (Windows that cross midnight work.)"""
+        if not self.quiet_enabled or self.quiet_start == self.quiet_end:
+            return False
+        now = self._minutes_now()
+        if self.quiet_start < self.quiet_end:
+            return self.quiet_start <= now < self.quiet_end
+        return now >= self.quiet_start or now < self.quiet_end
+
+    def quiet_now(self) -> bool:
+        scheduled = self._scheduled_quiet()
+        if self._quiet_override is not None:
+            quiet, was = self._quiet_override
+            if scheduled == was:
+                return quiet
+            self._quiet_override = None          # the schedule moved on: back to following it
+        return scheduled
+
+    def set_quiet_override(self, choice: str) -> None:
+        """'auto' follows the schedule; 'quiet' and 'normal' hold until the schedule next changes."""
+        with self.lock:
+            if choice == "auto":
+                self._quiet_override = None
+            elif choice in ("quiet", "normal"):
+                self._quiet_override = (choice == "quiet", self._scheduled_quiet())
+            else:
+                raise EngineError("bad_setting", "quiet_override must be auto, quiet or normal")
+            self._apply_volume()
+
+    def effective_volume(self) -> int:
+        volume = min(self.settings["volume"], self.max_volume)
+        if self.quiet_now():
+            volume = min(volume, self.quiet_volume)
+        return volume
+
+    def _apply_volume(self, force: bool = False) -> None:
+        volume = self.effective_volume()
+        if force or volume != self._applied_volume:
+            self._applied_volume = volume
+            try:
+                self.player.set_volume(volume)
+            except Exception as exc:
+                print(f"[engine] could not set the volume: {exc!r}")
+
+    def volume_info(self) -> dict:
+        override = "auto"
+        if self._quiet_override is not None and self.quiet_now() == self._quiet_override[0]:
+            override = "quiet" if self._quiet_override[0] else "normal"
+        return {
+            "master": self.settings["volume"],
+            "playing_at": self.effective_volume(),
+            "max": self.max_volume,
+            "quiet_now": self.quiet_now(),
+            "override": override,
+            "enabled": self.quiet_enabled,
+            "start": fmt_clock(self.quiet_start),
+            "end": fmt_clock(self.quiet_end),
+            "quiet_volume": self.quiet_volume,
+        }
+
     def update_settings(self, changes: dict) -> None:
         with self.lock:
+            changes = dict(changes)
+            if "quiet_override" in changes:
+                self.set_quiet_override(str(changes.pop("quiet_override")))
             clean = {}
             for key, value in changes.items():
                 if key not in SETTING_SPECS:
@@ -201,7 +279,7 @@ class Engine:
                 raise EngineError("bad_setting", "That party mode is not available for this library.")
             self.settings.update(clean)
             if "volume" in clean:
-                self.player.set_volume(self.settings["volume"])
+                self._apply_volume()
             if "mode" in clean or "autofill" in clean:
                 self.queue = [it for it in self.queue if not it["auto"]]
                 self._ensure_auto()
@@ -458,7 +536,7 @@ class Engine:
         song = self.lib.get(song_id)
         try:
             self.player.start(self.lib.abs_path(song), song["dur"])
-            self.player.set_volume(self.settings["volume"])
+            self._apply_volume(force=True)
         except Exception as exc:
             print(f"[engine] could not play {song['path']}: {exc!r}")
             self.current = None
@@ -491,6 +569,7 @@ class Engine:
 
     def tick(self) -> None:
         with self.lock:
+            self._apply_volume()                 # quiet hours begin and end by themselves
             if self.current is None:
                 if self.queue or self.settings["autofill"]:
                     self._advance()
@@ -579,6 +658,7 @@ class Engine:
             }
             if is_host:
                 state["settings"] = dict(self.settings)
+                state["volume_info"] = self.volume_info()
                 state["modes"] = self.mode_options()
                 state["scan"] = self.lib.scan_status()
                 state["tidy"] = self.tidy.status() if self.tidy else None
