@@ -5,7 +5,7 @@ import html
 import re
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, redirect, request, send_from_directory
 
 from . import __version__
 from .config import DEFAULT_NAME
@@ -82,6 +82,11 @@ def create_app(engine: Engine, library, static_dir: Path | str) -> Flask:
             resp = Response(page, mimetype="text/html")
         resp.headers["Cache-Control"] = "no-cache"
         return resp
+
+    @app.get("/kiosk")
+    def kiosk():
+        """A short address for the tablets: the same page, in kiosk mode."""
+        return redirect("/?kiosk=1", code=302)
 
     @app.get("/covers/<name>")
     def cover(name: str):

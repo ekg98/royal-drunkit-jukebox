@@ -8,6 +8,12 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.7.0 - 2026-12-09
+- **Tablet kiosk mode.** Open `http://JUKEBOX:8080/kiosk` (or `/?kiosk=1`, or add `#kiosk`) on a tablet. It hides the Host and TV
+  buttons and never accepts a host unlock, blocks zooming, text selecting and pull-to-refresh, goes full screen on the
+  first tap, returns to a clean Home screen after 3 quiet minutes (`&idle=N` changes it), and reloads itself once when the
+  jukebox is updated. The README has step-by-step setup for iPad, Android and Fire tablets.
+
 ## 0.6.1 - 2026-12-09
 - The Host panel shows the size of the whole jukebox: "Library: 1,248 songs by 97 artists (3 on the never-play list)."
   It updates after a scan or a Tidy run.

@@ -79,6 +79,12 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("<script>", page)
         self.assertIn("&lt;script&gt;", page)
 
+    def test_kiosk_address_opens_the_page_in_kiosk_mode(self):
+        client, _ = self.client()
+        resp = client.get("/kiosk")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.headers["Location"], "/?kiosk=1")
+
     def test_state_carries_name(self):
         client, _ = self.client("Moe's Arcade")
         self.assertEqual(client.get("/api/state").get_json()["state"]["name"], "Moe's Arcade")

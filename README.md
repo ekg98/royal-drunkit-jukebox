@@ -1,13 +1,13 @@
 # The Royal Drunkit Jukebox
 
-Version 0.6.1 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.7.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
 
 **Status:** The library scanner, queue, credits, voting, party modes, host panel, the neon web page, real playback
 (through mpv, to the computer's audio output such as the headphone jack), "Tidy my library" (look up missing cover
-art, years and genres online), the never-play list and guest thumbs up / thumbs down ratings are built. Not yet built: several Bluetooth speakers at once.
+art, years and genres online), the never-play list, guest thumbs up / thumbs down ratings and a tablet kiosk mode are built. Not yet built: several Bluetooth speakers at once.
 
 ## What you need
 
@@ -55,7 +55,7 @@ Every option is listed in [All the switches](#all-the-switches) below.
 
 ## All the switches
 
-There are four places to change how the jukebox behaves. Later ones win over earlier ones where they overlap.
+There are five places to change how the jukebox behaves. Later ones win over earlier ones where they overlap.
 
 ### 1. Command-line options (`python3 run.py ...`)
 
@@ -134,6 +134,14 @@ folder, and start it again: `start_credits` (credits a new guest starts with, 0 
 
 "Mixed" rotates through the styles. Screens that ask for reduced motion get a calm version automatically.
 
+### 5. Page address (for a tablet in kiosk mode; see [Tablet kiosk mode](#tablet-kiosk-mode))
+
+| Address | What it does |
+|---|---|
+| `http://JUKEBOX:8080/kiosk` (same as `/?kiosk=1`) | Opens the page in kiosk mode: no Host or TV buttons, no zooming, full screen, back to Home after a quiet spell |
+| `/?kiosk=1&idle=5` | Same, but returns to Home after 5 minutes without a touch instead of 3 (1 to 60) |
+| `...#kiosk` added to any address | Kiosk mode too. Handy for trying it in the preview, which cannot take a `?` |
+
 ### Fixed rules (not switches)
 
 Add a song = 1 credit, Play next = 2. A song cannot be queued twice. A guest's phone is remembered by a random id in
@@ -185,6 +193,39 @@ Keep songs (or whole albums) from ever playing, for example the one nobody wants
 - The list is kept in the jukebox's data folder and survives rescans and restarts. If you move or rename a song file,
   the jukebox sees it as a new song, so ban it again.
 
+## Tablet kiosk mode
+
+For a tablet that stays in the room so guests can pick songs without a phone. It is two layers: the **page** (kiosk mode,
+below) hides the host controls and tidies up after guests, and the **tablet's own lock** (Guided Access on an iPad,
+screen pinning on Android) keeps people from leaving the jukebox. Do both.
+
+**Open the page.** On the tablet, open `http://JUKEBOX-ADDRESS:8080/kiosk`. `JUKEBOX-ADDRESS` is the Wi-Fi address the
+jukebox prints when it starts (for example `192.168.1.20`), the same one phones use.
+
+**What kiosk mode does**
+- **No Host or TV buttons,** and the tablet can never unlock the Host panel, even if it was the host before. Run the Host panel from your phone.
+- **No zooming, text selecting, long-press menus or pull-to-refresh,** so it behaves like an app.
+- **Full screen** on the first tap (where the browser allows it), and again if someone leaves it.
+- **Returns to a clean Home screen** after 3 minutes without a touch: it closes any open song, clears the search and filters, and goes back to Home for the next guest. Add `&idle=5` to the address to change the minutes (1 to 60). The idle screen (Neon Dream and the others) still appears on its own timer.
+- **Reloads itself once** when you update the jukebox, so it never sits on an old page.
+- **Tries to keep the screen on.** Browsers only allow that on `https` or `localhost`, so on your home network use the tablet settings below. They are what really keep it awake.
+- The tablet is an ordinary guest: it has its own credits like any phone (or unlimited songs when you switch on Free play).
+
+**iPad**
+1. In Safari, open the `/kiosk` address. Tap Share, then **Add to Home Screen**, and open the jukebox from that new icon. It runs full screen with no Safari bars.
+2. Settings, Display & Brightness, **Auto-Lock: Never**. Keep the iPad plugged in.
+3. Settings, Accessibility, **Guided Access: on**, and set a passcode. Open the jukebox from the icon, triple-click the side or Home button, and tap **Start**. Guests cannot leave the page. To get out, triple-click again and enter the passcode.
+
+**Android tablet (Chrome)**
+1. Open the `/kiosk` address in Chrome and tap once to go full screen.
+2. Settings, Display, **Screen timeout** to the longest. Better: turn on Developer options (tap Build number 7 times in About tablet) and switch on **Stay awake** while charging.
+3. Settings, Security (or More security), **Screen pinning: on**. Open the Recents view, tap the jukebox's icon at the top of its card, and choose **Pin**. To unpin, hold Back and Recents (or swipe up and hold) and enter your PIN.
+4. For a stronger lock, the paid app **Fully Kiosk Browser** (about $8 for one tablet) can do all of this: set its start page to the `/kiosk` address, turn on its keep-screen-on and kiosk options, and it restarts the page if the tablet reboots.
+
+**Amazon Fire tablet.** Fire tablets vary, and the Silk browser may not go full screen. **Fully Kiosk Browser** is the dependable way (set its start page to the `/kiosk` address and turn on keep screen on and its kiosk mode). Fire's own screen timeout may stop at 30 minutes without it.
+
+**Trying it without a tablet.** Open the jukebox on your computer as `http://localhost:8080/kiosk`, or add `#kiosk` to the address of the preview. Kiosk mode is only on for that browser tab, so phones and the TV are not affected.
+
 ## How it behaves
 
 - Guests get 3 credits (max 5, one new credit every 2 minutes). Add = 1 credit, Play next = 2. Host can switch to **free play**.
@@ -201,7 +242,7 @@ Keep songs (or whole albums) from ever playing, for example the one nobody wants
 python -m unittest discover -s tests -t .
 ```
 
-(125 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
+(140 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
 
 ## Layout
 

@@ -30,10 +30,11 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0)
         self.assertIn(__version__, out.stdout)
 
-    def test_only_the_host_is_told_the_version(self):
+    def test_every_screen_is_told_the_version(self):
+        """Guests get it too, so a kiosk tablet can notice that the jukebox was updated and reload itself."""
         engine, _, _ = make_engine()
         self.assertEqual(engine.state_for("guest-aaaa", True)["version"], __version__)
-        self.assertNotIn("version", engine.state_for("guest-aaaa", False))
+        self.assertEqual(engine.state_for("guest-aaaa", False)["version"], __version__)
 
 
 if __name__ == "__main__":

@@ -572,6 +572,7 @@ class Engine:
                 "player": getattr(self.player, "name", "unknown"),
                 "host": is_host,
                 "name": self.name,
+                "version": __version__,          # every screen gets it, so a kiosk tablet can notice an update
                 "show_ratings": bool(self.settings["show_ratings"]),
             }
             if is_host:
@@ -580,5 +581,4 @@ class Engine:
                 state["scan"] = self.lib.scan_status()
                 state["tidy"] = self.tidy.status() if self.tidy else None
                 state["banned_count"] = self.lib.banned_count()
-                state["version"] = __version__
             return state
