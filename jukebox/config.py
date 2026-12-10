@@ -15,6 +15,18 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PIN = "1234"
 DEFAULT_NAME = "The Royal Drunkit"
 MAX_NAME = 40
+DEFAULT_KIOSK_IDLE = 3
+MAX_KIOSK_IDLE = 60
+
+
+def clean_minutes(raw, default: int = DEFAULT_KIOSK_IDLE) -> int:
+    """Minutes as a whole number from 0 to 60. Anything that is not a number gives the default."""
+    if raw is None or isinstance(raw, bool):
+        return default
+    try:
+        return max(0, min(MAX_KIOSK_IDLE, int(float(raw))))
+    except (TypeError, ValueError, OverflowError):
+        return default
 
 
 def clean_name(raw) -> str:
@@ -38,6 +50,7 @@ class Config:
     list_audio: bool = False
     contact: str = ""
     arcade_name: str = DEFAULT_NAME
+    kiosk_idle_minutes: int = DEFAULT_KIOSK_IDLE
 
 
 def load(argv: list[str] | None = None) -> Config:
@@ -51,6 +64,9 @@ def load(argv: list[str] | None = None) -> Config:
     parser.add_argument("--port", type=int, help="web port (default 8080)")
     parser.add_argument("--pin", help="host PIN for the Host panel")
     parser.add_argument("--name", help=f'name of your arcade, shown on the screens (default "{DEFAULT_NAME}")')
+    parser.add_argument("--kiosk-idle-minutes", type=int, metavar="N",
+                        help=f"tablets in kiosk mode return to the Home screen after N minutes without a touch "
+                             f"(0 = never; default {DEFAULT_KIOSK_IDLE})")
     parser.add_argument("--song-seconds", type=float,
                         help="pretend every song lasts this many seconds (for testing the simulated player)")
     parser.add_argument("--audio-device", help="audio output for mpv (see --list-audio-devices); default is the system's")
@@ -89,4 +105,6 @@ def load(argv: list[str] | None = None) -> Config:
         list_audio=args.list_audio_devices,
         contact=str(values.get("contact", "")),
         arcade_name=clean_name(args.name or values.get("arcade_name")),
+        kiosk_idle_minutes=clean_minutes(args.kiosk_idle_minutes if args.kiosk_idle_minutes is not None
+                                         else values.get("kiosk_idle_minutes")),
     )

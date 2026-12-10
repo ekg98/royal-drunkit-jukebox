@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.7.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.7.2 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
@@ -67,6 +67,7 @@ There are five places to change how the jukebox behaves. Later ones win over ear
 | `--host ADDRESS` | Network address to listen on (`127.0.0.1` = this computer only) | `0.0.0.0` (everything on your network) |
 | `--pin PIN` | PIN for the Host panel | `1234` |
 | `--name "My Arcade"` | Name of your arcade, shown in the page title, top bar, TV view and idle screen (up to 40 characters) | `The Royal Drunkit` |
+| `--kiosk-idle-minutes N` | Tablets in kiosk mode return to a clean Home screen after N minutes without a touch; 0 = never (1 to 60) | `3` |
 | `--audio-device NAME` | Audio output for mpv | the system's default output |
 | `--list-audio-devices` | Print the outputs mpv can use, then exit | |
 | `--simulate` | No sound, pretend to play (for testing) | off |
@@ -86,6 +87,7 @@ There are five places to change how the jukebox behaves. Later ones win over ear
 | `host` | Same as `--host` | `"0.0.0.0"` |
 | `host_pin` | Same as `--pin`. Change it. | `"1234"` |
 | `arcade_name` | Same as `--name` | `"The Royal Drunkit"` |
+| `kiosk_idle_minutes` | Same as `--kiosk-idle-minutes` | `3` |
 | `audio_device` | Same as `--audio-device` | system default |
 | `simulate` | `true` = no sound (same as `--simulate`) | `false` |
 | `contact` | Your email or web page, sent to MusicBrainz by "Tidy my library" as a courtesy | empty |
@@ -139,7 +141,7 @@ folder, and start it again: `start_credits` (credits a new guest starts with, 0 
 | Address | What it does |
 |---|---|
 | `http://JUKEBOX:8080/kiosk` (same as `/?kiosk=1`) | Opens the page in kiosk mode: no Host or TV buttons, no zooming, full screen, back to Home after a quiet spell |
-| `/?kiosk=1&idle=5` | Same, but returns to Home after 5 minutes without a touch instead of 3 (1 to 60) |
+| `/?kiosk=1&idle=5` | Same, but returns to Home after 5 minutes without a touch, for this tablet only. It beats `kiosk_idle_minutes` in `config.toml`. `idle=0` turns the reset off |
 | `...#kiosk` added to any address | Kiosk mode too. Handy for trying it in the preview, which cannot take a `?` |
 
 ### Fixed rules (not switches)
@@ -206,7 +208,7 @@ jukebox prints when it starts (for example `192.168.1.20`), the same one phones 
 - **No Host or TV buttons,** and the tablet can never unlock the Host panel, even if it was the host before. Run the Host panel from your phone.
 - **No zooming, text selecting, long-press menus or pull-to-refresh,** so it behaves like an app.
 - **Full screen** on the first tap (where the browser allows it), and again if someone leaves it.
-- **Returns to a clean Home screen** after 3 minutes without a touch: it closes any open song, clears the search and filters, and goes back to Home for the next guest. Add `&idle=5` to the address to change the minutes (1 to 60). The idle screen (Neon Dream and the others) still appears on its own timer.
+- **Returns to a clean Home screen** the moment the idle screen comes up, or after 3 minutes without a touch, whichever is first: it closes any open song, clears the search and filters, and goes back to Home for the next guest. Change the 3 minutes with `kiosk_idle_minutes` in `config.toml` (or `--kiosk-idle-minutes`), 1 to 60, or `0` for never. Adding `&idle=5` to one tablet's address overrides it for that tablet. The idle screen (Neon Dream and the others) has its own timer in the page's settings, 2 minutes by default.
 - **Reloads itself once** when you update the jukebox, so it never sits on an old page.
 - **Tries to keep the screen on.** Browsers only allow that on `https` or `localhost`, so on your home network use the tablet settings below. They are what really keep it awake.
 - The tablet is an ordinary guest: it has its own credits like any phone (or unlimited songs when you switch on Free play).

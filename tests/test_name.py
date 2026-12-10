@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jukebox.config import DEFAULT_NAME, MAX_NAME, clean_name, load
+from jukebox.config import DEFAULT_KIOSK_IDLE, DEFAULT_NAME, MAX_NAME, clean_minutes, clean_name, load
 from jukebox.engine import Engine
 from jukebox.server import create_app
 from tests.helpers import FakeClock, FakeLibrary, ManualPlayer
@@ -46,6 +46,53 @@ class ConfigTests(unittest.TestCase):
     def test_flag_beats_file(self):
         self.cfg.write_text('arcade_name = "From File"\n')
         self.assertEqual(load(["--config", str(self.cfg), "--name", "From Flag"]).arcade_name, "From Flag")
+
+
+class KioskIdleTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cfg = Path(self.tmp.name) / "config.toml"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_clean_minutes(self):
+        self.assertEqual(clean_minutes(None), DEFAULT_KIOSK_IDLE)
+        self.assertEqual(clean_minutes(True), DEFAULT_KIOSK_IDLE)
+        self.assertEqual(clean_minutes("abc"), DEFAULT_KIOSK_IDLE)
+        self.assertEqual(clean_minutes("7"), 7)
+        self.assertEqual(clean_minutes(5.9), 5)
+        self.assertEqual(clean_minutes(0), 0)             # 0 means never
+        self.assertEqual(clean_minutes(-4), 0)
+        self.assertEqual(clean_minutes(500), 60)
+
+    def test_default_is_three_minutes(self):
+        self.assertEqual(load(["--config", str(self.cfg)]).kiosk_idle_minutes, 3)
+
+    def test_from_file_and_flag(self):
+        self.cfg.write_text("kiosk_idle_minutes = 10\n")
+        self.assertEqual(load(["--config", str(self.cfg)]).kiosk_idle_minutes, 10)
+        self.assertEqual(load(["--config", str(self.cfg), "--kiosk-idle-minutes", "2"]).kiosk_idle_minutes, 2)
+
+    def test_zero_from_flag_is_not_ignored(self):
+        self.cfg.write_text("kiosk_idle_minutes = 10\n")
+        self.assertEqual(load(["--config", str(self.cfg), "--kiosk-idle-minutes", "0"]).kiosk_idle_minutes, 0)
+
+    def test_bad_value_in_file_falls_back(self):
+        self.cfg.write_text('kiosk_idle_minutes = "soon"\n')
+        self.assertEqual(load(["--config", str(self.cfg)]).kiosk_idle_minutes, 3)
+
+    def test_every_screen_is_told_the_setting(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        (base / "static").mkdir(); (base / "static" / "index.html").write_text("x"); (base / "covers").mkdir()
+        library = FakeLibrary(covers_dir=base / "covers")
+        engine = Engine(library, ManualPlayer(), None, "4321", clock=FakeClock(), rng=random.Random(1))
+        client = create_app(engine, library, base / "static").test_client()
+        self.assertEqual(client.get("/api/state").get_json()["state"]["kiosk_idle"], 3)
+        engine.kiosk_idle_minutes = 8
+        self.assertEqual(client.get("/api/state").get_json()["state"]["kiosk_idle"], 8)
 
 
 class PageTests(unittest.TestCase):

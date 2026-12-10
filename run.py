@@ -76,6 +76,7 @@ def main() -> int:
     player = make_player(config)
     engine = Engine(library, player, config.data_dir / "settings.json", config.host_pin)
     engine.name = config.arcade_name
+    engine.kiosk_idle_minutes = config.kiosk_idle_minutes
     engine.tidy = Tidy(library, contact=config.contact)
     engine.start()
     app = create_app(engine, library, ROOT / "static")

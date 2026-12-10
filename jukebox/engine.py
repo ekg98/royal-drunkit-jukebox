@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .config import DEFAULT_NAME
+from .config import DEFAULT_KIOSK_IDLE, DEFAULT_NAME
 from .library import decade_label
 
 
@@ -118,6 +118,7 @@ class Engine:
                  clock=time.time, rng: random.Random | None = None):
         self.lib = library
         self.name = DEFAULT_NAME  # the arcade's name; run.py sets it from the settings
+        self.kiosk_idle_minutes = DEFAULT_KIOSK_IDLE  # kiosk tablets go back to Home after this many quiet minutes (0 = never)
         self.tidy = None          # set by run.py: the "Tidy my library" helper
         self.player = player
         self.host_pin = str(host_pin)
@@ -572,6 +573,7 @@ class Engine:
                 "player": getattr(self.player, "name", "unknown"),
                 "host": is_host,
                 "name": self.name,
+                "kiosk_idle": self.kiosk_idle_minutes,
                 "version": __version__,          # every screen gets it, so a kiosk tablet can notice an update
                 "show_ratings": bool(self.settings["show_ratings"]),
             }

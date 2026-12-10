@@ -23,3 +23,8 @@ host_pin = "1234"
 # The name of your arcade, shown at the top of the page, on the TV view and on the idle screens
 # (up to 40 characters). Leave it out to keep the default.
 # arcade_name = "The Royal Drunkit"
+
+# Tablets opened in kiosk mode (the /kiosk address) go back to a clean Home screen after this many minutes
+# without a touch, ready for the next guest. 0 turns that off. 1 to 60; the default is 3.
+# An address like /?kiosk=1&idle=5 overrides this for that one tablet.
+# kiosk_idle_minutes = 3

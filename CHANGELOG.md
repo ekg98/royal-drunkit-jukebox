@@ -8,6 +8,14 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.7.2 - 2026-12-10
+- The kiosk reset time is now a setting: `kiosk_idle_minutes = 3` in `config.toml` (or `--kiosk-idle-minutes N`), 1 to 60, and
+  `0` turns the reset off. An address with `&idle=N` still overrides it for one tablet.
+
+## 0.7.1 - 2026-12-10
+- Kiosk mode: the screen now resets to a clean Home when the idle screen appears, so waking a tablet always shows a fresh
+  start. (Before, the reset waited 3 full minutes and a tap on the idle screen restarted that wait.)
+
 ## 0.7.0 - 2026-12-09
 - **Tablet kiosk mode.** Open `http://JUKEBOX:8080/kiosk` (or `/?kiosk=1`, or add `#kiosk`) on a tablet. It hides the Host and TV
   buttons and never accepts a host unlock, blocks zooming, text selecting and pull-to-refresh, goes full screen on the
