@@ -8,6 +8,19 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.10.1 - 2026-12-11
+- Fix: if the jukebox's regular status update arrived while you were still moving the Master volume slider, it could
+  put the old volume back on the slider and the volume you picked was not saved. The slider now keeps your value
+  until you have finished moving it.
+
+## 0.10.0 - 2026-12-11
+- **Fonts that work without internet.** `python3 tools/get_fonts.py` (run once, online) saves the page's two fonts into
+  `static/fonts/`. When they are there the jukebox serves them itself and the page never contacts Google. Without them
+  nothing changes. The jukebox says which way it is running when it starts.
+- The README has a new "Fonts and working offline" section: the quick way, doing it by hand if the script fails, and
+  how to switch to different fonts.
+- 12 new tests (200 in all).
+
 ## 0.9.0 - 2026-12-11
 - **Change PIN** button in the Host panel. It asks for the current PIN once more, then the new one twice (4 to 8
   digits; the well-known 1234 is refused). The jukebox writes the new `host_pin` into `config.toml` for you, keeping

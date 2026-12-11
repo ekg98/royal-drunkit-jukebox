@@ -15,6 +15,16 @@ GUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 COVER_NAME = re.compile(r"^[0-9a-f]{16}\.jpg$")
 
 
+FONT_FILE = re.compile(r"^[A-Za-z0-9._-]{1,100}\.(css|woff2|woff|ttf|otf)$")
+GOOGLE_FONTS_LINK = re.compile(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">')
+LOCAL_FONTS_LINK = '<link rel="stylesheet" href="/fonts/fonts.css">'
+
+
+def local_fonts(static_dir: Path | str) -> bool:
+    """True when the fonts have been downloaded into static/fonts (see tools/get_fonts.py)."""
+    return (Path(static_dir) / "fonts" / "fonts.css").is_file()
+
+
 def create_app(engine: Engine, library, static_dir: Path | str) -> Flask:
     static_dir = Path(static_dir)
     app = Flask(__name__, static_folder=None)
@@ -71,17 +81,24 @@ def create_app(engine: Engine, library, static_dir: Path | str) -> Flask:
 
     @app.get("/")
     def index():
-        if engine.name == DEFAULT_NAME:
-            resp = send_from_directory(static_dir, "index.html")
-        else:
+        page = (Path(static_dir) / "index.html").read_text(encoding="utf-8")
+        if engine.name != DEFAULT_NAME:
             # put the arcade's own name into the page before it is sent, so nobody sees the default one flash by
-            page = (Path(static_dir) / "index.html").read_text(encoding="utf-8")
             safe = html.escape(engine.name, quote=True)
             page = page.replace("<title>Royal Drunkit Jukebox</title>", f"<title>{safe} Jukebox</title>")
             page = page.replace(">The Royal Drunkit<", f">{safe}<")
-            resp = Response(page, mimetype="text/html")
+        if local_fonts(static_dir):
+            # the fonts are on this computer, so the page never has to reach out to Google for them
+            page = GOOGLE_FONTS_LINK.sub(LOCAL_FONTS_LINK, page, count=1)
+        resp = Response(page, mimetype="text/html")
         resp.headers["Cache-Control"] = "no-cache"
         return resp
+
+    @app.get("/fonts/<name>")
+    def font_file(name: str):
+        if not FONT_FILE.match(name):
+            return "Not found", 404
+        return send_from_directory(Path(static_dir) / "fonts", name, max_age=3600)
 
     @app.get("/kiosk")
     def kiosk():

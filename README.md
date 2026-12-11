@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.9.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.10.1 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
@@ -259,6 +259,77 @@ jukebox prints when it starts (for example `192.168.1.20`), the same one phones 
 
 **Trying it without a tablet.** Open the jukebox on your computer as `http://localhost:8080/kiosk`, or add `#kiosk` to the address of the preview. Kiosk mode is only on for that browser tab, so phones and the TV are not affected.
 
+## Fonts and working offline
+
+Playing your music, the covers you already have and every screen work with no internet. The only things that reach
+out are **Tidy my library** (it needs the internet, and only while it runs) and the page's two fonts, **Orbitron**
+(the headings) and **Rajdhani** (the text), which come from Google Fonts. With no internet the page still works,
+but it falls back to your device's plain fonts and loses some of its neon look. Saving the fonts on the jukebox
+computer fixes that. Both fonts are free to share (SIL Open Font License), so they can also go in your GitHub copy.
+
+### The quick way
+
+On a computer that is online (the jukebox computer, once, is enough), from the jukebox folder:
+
+```
+python3 tools/get_fonts.py
+```
+
+It downloads the font files into `static/fonts/` (a few hundred KB at most) and writes `static/fonts/fonts.css`. Reload the page.
+The next time you start the jukebox it prints `Fonts: saved on this computer`, and the page stops asking Google for
+anything. If a tablet still shows the old look, reload it once; browsers keep fonts for a while. To go back to
+Google Fonts, delete the `static/fonts` folder.
+
+### If the script does not work (by hand)
+
+1. On a computer that is online, open the address from the `<link rel="stylesheet" href="https://fonts.googleapis.com/...">`
+   line near the top of `static/index.html` in your web browser. It shows text made of `@font-face { ... }` rules,
+   each with a `url(https://fonts.gstatic.com/...woff2)`.
+2. Open each of those `url(...)` addresses in the browser and save the file into the `static/fonts/` folder
+   (make the folder if it is not there). Give each a short plain name, like `orbitron-latin.woff2`.
+3. Save the text from step 1 as `static/fonts/fonts.css`, and in it change every `url(https://...)` to just the
+   file name you saved it as, for example `url(orbitron-latin.woff2)`.
+4. Reload the page. If the fonts did not change, open `http://localhost:8080/fonts/fonts.css` (use your own address)
+   to check the jukebox can see the file, and check the file names match exactly (capital letters count).
+
+Another way, if the browser steps are fiddly: on <https://fonts.google.com> open the font, press **Get font**,
+then **Download all**. The zip holds ready-made `.ttf` files. Copy them into `static/fonts/` and write
+`static/fonts/fonts.css` yourself. For a font file called `Orbitron-VariableFont_wght.ttf`:
+
+```css
+@font-face {
+  font-family: 'Orbitron';
+  src: url(Orbitron-VariableFont_wght.ttf) format('truetype');
+  font-weight: 400 900;        /* a "variable" font covers every weight; a single-weight file uses one number */
+  font-style: normal;
+  font-display: swap;
+}
+```
+
+Add one block like that for each font (Rajdhani comes as one file per weight, so it needs a block per file with its
+weight, for example `font-weight: 600;`). `.woff2`, `.woff`, `.ttf` and `.otf` files all work. Spaces in file names
+cause trouble, so rename them first. As soon as `static/fonts/fonts.css` exists, the jukebox uses the local fonts.
+
+### Using different fonts
+
+1. Pick fonts at <https://fonts.google.com> (or have your own font files).
+2. In `static/index.html` find these two lines near the top of the style section and put your font names in front,
+   keeping the fallbacks after them:
+
+   ```css
+   --display: 'Orbitron', 'Eurostile', 'Bahnschrift', 'Arial Black', sans-serif;   /* headings and buttons */
+   --body: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;                          /* everything else */
+   ```
+3. Google Fonts: on the font's page choose the weights you want (the page uses 500, 600, 700 and 900), copy the
+   `<link>` address it gives you into the `<link rel="stylesheet" href="https://fonts.googleapis.com/...">` line near
+   the top of `static/index.html`, then run `python3 tools/get_fonts.py` again. You can also pass the address
+   directly: `python3 tools/get_fonts.py --css-url "https://fonts.googleapis.com/css2?family=Audiowide&display=swap"`.
+4. Your own font files: copy them into `static/fonts/` and write `static/fonts/fonts.css` as shown above.
+5. Reload the page. Delete files in `static/fonts/` that you no longer use if you like.
+
+Keep a copy of your changed `static/index.html`: copying a newer jukebox version over the old folder replaces it.
+Fonts saved in `static/fonts/` are not touched by that.
+
 ## How it behaves
 
 - Guests get 3 credits (max 5, one new credit every 2 minutes). Add = 1 credit, Play next = 2. Host can switch to **free play**.
@@ -275,17 +346,18 @@ jukebox prints when it starts (for example `192.168.1.20`), the same one phones 
 python -m unittest discover -s tests -t .
 ```
 
-(188 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
+(200 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
 
 ## Layout
 
 - `jukebox/` — config, tag reader, library, engine (all the rules), players (mpv and simulated), web server, `tidy.py` (online lookups)
 - `static/index.html` — the neon page. If it cannot reach a server it runs as a demo with made-up songs.
 - `tools/make_sample_music.py` — fake songs for trying things out
+- `tools/get_fonts.py` — saves the page's fonts on this computer (see [Fonts and working offline](#fonts-and-working-offline))
+- `static/fonts/` — the saved fonts, once you have run that tool
 - `CHANGELOG.md` — what changed in each version
 - `LICENSE` — MIT license: free to use, change and share
 
-The page loads two fonts from Google Fonts; with no internet it falls back to system fonts.
 The built-in web server is Flask's development server, fine for a basement on a home network.
 
 ## License

@@ -592,7 +592,7 @@
   var loaded = false;
   var libVersion = -1;
   var popularIds = [];
-  var PAGE_VERSION = '0.9.0';
+  var PAGE_VERSION = '0.10.1';
   /* The arcade's name comes from the jukebox's settings (arcade_name); this is the default. */
   var arcadeName = 'The Royal Drunkit';
   function setArcadeName(name) {
@@ -1842,14 +1842,15 @@
       }
     }, function () { $('pcSave').disabled = false; msg.textContent = 'Cannot reach the jukebox.'; });
   });
-  var volTimer = 0;
+  var volTimer = 0, volHold = 0;     // volHold: until this time a status update must not undo the volume the host just picked
   $('quietAuto').addEventListener('click', function () { pickQuiet('auto'); });
   $('quietOn').addEventListener('click', function () { pickQuiet('quiet'); });
   $('quietOff').addEventListener('click', function () { pickQuiet('normal'); });
   $('vol').addEventListener('input', function (e) {
-    state.volume = +e.target.value; $('volTxt').textContent = state.volume;
+    var picked = +e.target.value;
+    state.volume = picked; $('volTxt').textContent = picked;
     if (!LIVE) renderVolume();
-    if (LIVE) { clearTimeout(volTimer); volTimer = setTimeout(function () { setSetting({ volume: state.volume }); }, 150); }
+    if (LIVE) { volHold = Date.now() + 2500; clearTimeout(volTimer); volTimer = setTimeout(function () { setSetting({ volume: picked }); }, 150); }
   });
   function pickMode(id) {
     if (LIVE) {
@@ -2765,7 +2766,8 @@
     if (wasHost !== state.host && LIVE && RAW.length) { syncVisibility(); }
     if (!state.host && hostToken) setHostToken('');                  // the session ended, or the jukebox restarted
     if (st.settings) {
-      state.volume = st.settings.volume; state.refillMin = st.settings.refill_min;
+      if (Date.now() >= volHold) state.volume = st.settings.volume;      // not while the host is still moving the slider
+      state.refillMin = st.settings.refill_min;
     }
     state.vinfo = st.volume_info || null;
     state.hostSettings = st.settings || null;

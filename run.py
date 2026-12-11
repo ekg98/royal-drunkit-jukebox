@@ -15,7 +15,7 @@ from jukebox.config import DEFAULT_PIN, ROOT, fmt_clock, load, save_host_pin
 from jukebox.engine import Engine
 from jukebox.library import Library
 from jukebox.player import MpvPlayer, NullPlayer, PlayerUnavailable, list_audio_devices
-from jukebox.server import create_app
+from jukebox.server import create_app, local_fonts
 from jukebox.tags import ToolMissing, require_tools
 from jukebox.tidy import Tidy
 
@@ -107,6 +107,10 @@ def main() -> int:
     address = lan_address()
     if address:
         print(f"Phones and tablets on your Wi-Fi open:      http://{address}:{config.port}")
+    if local_fonts(ROOT / "static"):
+        print("Fonts: saved on this computer, so the page works without internet.")
+    else:
+        print("Fonts: loaded from Google Fonts. For a page that works without internet, run  python3 tools/get_fonts.py  once.")
     if config.quiet_hours:
         print(f"Quiet hours: {fmt_clock(config.quiet_start)} to {fmt_clock(config.quiet_end)}, volume held at "
               f"{config.quiet_volume} or lower.")
