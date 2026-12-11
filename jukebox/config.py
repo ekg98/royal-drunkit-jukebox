@@ -5,7 +5,10 @@ Values come from config.toml (if there is one) and are overridden by command-lin
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
+import shutil
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -80,6 +83,37 @@ def _clock_or(raw, default: int) -> int:
     return default if minutes is None else minutes
 
 
+def save_host_pin(path: Path, pin: str) -> None:
+    """Write host_pin = "<pin>" into the settings file, leaving everything else (comments and all) as it was.
+
+    The file is rewritten in one go and checked before it replaces the old one. Raises OSError (or ValueError)
+    if that cannot be done, so the caller can say so; a half-written config file is never left behind.
+    """
+    path = Path(path)
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    lines = text.splitlines()
+    new_line = f"host_pin = {json.dumps(pin)}"
+    for i, line in enumerate(lines):
+        if re.match(r"\s*host_pin\s*=", line):
+            lines[i] = new_line
+            break
+    else:
+        at = next((i for i, line in enumerate(lines) if line.lstrip().startswith("[")), len(lines))   # before any [table]
+        lines.insert(at, new_line)
+    new_text = "\n".join(lines) + "\n"
+    if tomllib.loads(new_text).get("host_pin") != pin:
+        raise ValueError("the settings file did not read back with the new PIN")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(new_text, encoding="utf-8")
+    try:
+        if path.is_file():
+            shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def clean_name(raw) -> str:
     """The arcade's name as shown on the screens: one line, no control characters, at most 40 characters."""
     text = " ".join(str(raw or "").split())
@@ -107,6 +141,8 @@ class Config:
     quiet_end: int = DEFAULT_QUIET_END
     quiet_volume: int = DEFAULT_QUIET_VOLUME
     max_volume: int = 100
+    config_path: Path | None = None             # the settings file (it may not exist yet)
+    pin_from_command_line: bool = False         # --pin was given, so it beats the file
 
 
 def load(argv: list[str] | None = None) -> Config:
@@ -168,4 +204,6 @@ def load(argv: list[str] | None = None) -> Config:
         quiet_end=_clock_or(values.get("quiet_end"), DEFAULT_QUIET_END),
         quiet_volume=clean_percent(values.get("quiet_volume"), DEFAULT_QUIET_VOLUME),
         max_volume=clean_percent(values.get("max_volume"), 100),
+        config_path=args.config,
+        pin_from_command_line=bool(args.pin),
     )

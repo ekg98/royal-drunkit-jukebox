@@ -150,6 +150,13 @@ def create_app(engine: Engine, library, static_dir: Path | str) -> Flask:
         token = engine.host_login(body().get("pin"), request.remote_addr or "unknown")
         return jsonify(ok=True, token=token, state=engine.state_for(guest_id(), True))
 
+    @app.post("/api/host/pin")
+    def host_pin_change():
+        require_host()
+        data = body()
+        result = engine.change_pin(host_token(), data.get("current"), data.get("new"), request.remote_addr or "unknown")
+        return jsonify(ok=True, **result)
+
     @app.post("/api/host/logout")
     def host_logout():
         engine.host_logout(host_token())

@@ -8,6 +8,14 @@ match before a release.
 Versions are `major.minor.patch`: a new feature raises the middle number, a fix or documentation change the last.
 Dates are when the version was built.
 
+## 0.9.0 - 2026-12-11
+- **Change PIN** button in the Host panel. It asks for the current PIN once more, then the new one twice (4 to 8
+  digits; the well-known 1234 is refused). The jukebox writes the new `host_pin` into `config.toml` for you, keeping
+  the rest of the file as it was, so the PIN survives a restart. Other screens that were unlocked are locked again.
+- If the file cannot be written, the PIN still changes until the next restart and the panel says what to put in
+  `config.toml` yourself. If you start the jukebox with `--pin`, the panel reminds you that it beats the file.
+- 18 new tests (188 in all).
+
 ## 0.8.1 - 2026-12-10
 - The Master volume now starts at 100 on a new install (it was 75). Your computer's own volume still applies on top.
   If you already have a saved setting in the data folder (`settings.json`), the jukebox keeps what you chose.

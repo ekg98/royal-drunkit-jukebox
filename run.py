@@ -11,7 +11,7 @@ import socket
 import sys
 
 from jukebox import __version__
-from jukebox.config import DEFAULT_PIN, ROOT, fmt_clock, load
+from jukebox.config import DEFAULT_PIN, ROOT, fmt_clock, load, save_host_pin
 from jukebox.engine import Engine
 from jukebox.library import Library
 from jukebox.player import MpvPlayer, NullPlayer, PlayerUnavailable, list_audio_devices
@@ -83,6 +83,14 @@ def main() -> int:
     engine.quiet_volume = config.quiet_volume
     engine.max_volume = config.max_volume
     engine.tidy = Tidy(library, contact=config.contact)
+
+    def save_pin(pin: str) -> str:
+        save_host_pin(config.config_path, pin)
+        if config.pin_from_command_line:
+            return (f"Saved in {config.config_path.name}. You started the jukebox with --pin, which wins over the file, "
+                    "so take --pin off the start command or the old PIN comes back after a restart.")
+        return f"Saved in {config.config_path.name}."
+    engine.pin_saver = save_pin
     engine.start()
     app = create_app(engine, library, ROOT / "static")
 

@@ -1,6 +1,6 @@
 # The Royal Drunkit Jukebox
 
-Version 0.8.1 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
+Version 0.9.0 (see [CHANGELOG.md](CHANGELOG.md); `python3 run.py --version` shows the installed one).
 
 A free, TouchTunes-style jukebox you run on your own computer or a Raspberry Pi. Guests pick songs from a phone or tablet
 web page; the host controls credits, free play and party modes.
@@ -127,6 +127,7 @@ folder, and start it again: `start_credits` (credits a new guest starts with, 0 
 | Never play this song | Bans the song that is playing right now and moves on |
 | Show never-play list | Shows the banned songs so you can allow them again; see [Never-play list](#never-play-list) |
 | Preview idle screen | Shows the idle screen right now |
+| Change PIN | Asks for the current PIN and the new one (4 to 8 digits, typed twice), then saves it as `host_pin` in `config.toml`. Other unlocked screens are locked. If you start the jukebox with `--pin`, that option still wins after a restart, so take it off the start command |
 | Lock host | Ends the host session on this screen |
 
 ### 4. Per screen (remembered by that phone, tablet or TV's browser; other screens are not affected)
@@ -274,7 +275,7 @@ jukebox prints when it starts (for example `192.168.1.20`), the same one phones 
 python -m unittest discover -s tests -t .
 ```
 
-(170 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
+(188 tests; they need ffmpeg because they build real audio files. The mpv player is tested against a stand-in mpv.)
 
 ## Layout
 

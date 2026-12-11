@@ -466,8 +466,20 @@
         <button class="pillbtn" id="hostBanList" type="button" hidden>Show never-play list</button>
         <button class="pillbtn" id="demoAttract" type="button">Preview idle screen</button>
         <button class="pillbtn" id="demoRefill" type="button">Demo: refill credits</button>
+        <button class="pillbtn" id="hostPinBtn" type="button">Change PIN</button>
         <button class="pillbtn" id="hostLock" type="button">Lock host</button>
       </div>
+      <form id="pinChange" class="stack" hidden autocomplete="off">
+        <div class="field"><label for="pcCur">Current PIN</label><input class="search" id="pcCur" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+        <div class="field"><label for="pcNew">New PIN (4 to 8 digits)</label><input class="search" id="pcNew" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+        <div class="field"><label for="pcNew2">New PIN again</label><input class="search" id="pcNew2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+        <div class="btnrow">
+          <button class="pillbtn pink" id="pcSave" type="submit">Save new PIN</button>
+          <button class="pillbtn" id="pcCancel" type="button">Cancel</button>
+        </div>
+        <p class="hint" id="pcMsg" role="status"></p>
+      </form>
+      <p class="hint" id="pinDone" hidden role="status"></p>
       <p class="hint" id="libMsg"></p>
       <p class="hint" id="scanMsg" hidden></p>
       <p class="hint" id="tidyMsg" hidden></p>
@@ -580,7 +592,7 @@
   var loaded = false;
   var libVersion = -1;
   var popularIds = [];
-  var PAGE_VERSION = '0.8.1';
+  var PAGE_VERSION = '0.9.0';
   /* The arcade's name comes from the jukebox's settings (arcade_name); this is the default. */
   var arcadeName = 'The Royal Drunkit';
   function setArcadeName(name) {
@@ -1736,6 +1748,7 @@
   }
   function closeHost() {
     $('hostOverlay').hidden = true;
+    closePinChange(); $('pinDone').hidden = true;
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   $('hostBtn').addEventListener('click', openHost);
@@ -1779,6 +1792,7 @@
     state.queue = []; renderAll(); toast('Queue cleared');
   });
   $('hostLock').addEventListener('click', function () {
+    closePinChange(); $('pinDone').hidden = true;
     if (LIVE) {
       api('POST', '/api/host/logout', {}).catch(function () {}).then(function (d) {
         setHostToken('');
@@ -1789,6 +1803,44 @@
       return;
     }
     state.host = false; syncVisibility(); showHostView(); renderAll(); $('pin').focus();
+  });
+  /* Change PIN: asks for the current PIN again, then the jukebox saves the new one in config.toml. */
+  function closePinChange() {
+    $('pinChange').hidden = true; $('pcMsg').textContent = '';
+    ['pcCur', 'pcNew', 'pcNew2'].forEach(function (id) { $(id).value = ''; });
+  }
+  $('hostPinBtn').addEventListener('click', function () {
+    var open = $('pinChange').hidden;
+    closePinChange();
+    $('pinChange').hidden = !open;
+    if (open) $('pcCur').focus();
+  });
+  $('pcCancel').addEventListener('click', closePinChange);
+  $('pinChange').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var cur = $('pcCur').value, nw = $('pcNew').value, again = $('pcNew2').value, msg = $('pcMsg');
+    if (!/^[0-9]{4,8}$/.test(nw)) { msg.textContent = 'The new PIN must be 4 to 8 digits.'; $('pcNew').focus(); return; }
+    if (nw !== again) { msg.textContent = 'The two new PINs do not match.'; $('pcNew2').value = ''; $('pcNew2').focus(); return; }
+    if (nw === '1234') { msg.textContent = '1234 is the well-known default. Pick a different PIN.'; $('pcNew').focus(); return; }
+    if (!LIVE) {
+      if (cur !== PIN) { msg.textContent = 'That is not the current PIN.'; $('pcCur').value = ''; $('pcCur').focus(); return; }
+      PIN = nw; closePinChange(); toast('PIN changed (preview only: nothing is saved here)');
+      return;
+    }
+    $('pcSave').disabled = true;
+    msg.textContent = 'Saving…';
+    api('POST', '/api/host/pin', { current: cur, new: nw }).then(function (d) {
+      $('pcSave').disabled = false;
+      if (d.ok) {
+        closePinChange();
+        $('pcMsg').textContent = '';
+        toast(d.saved ? 'PIN changed and saved' : 'PIN changed, but not saved');
+        var note = $('pinDone'); note.textContent = 'PIN changed. ' + (d.note || ''); note.hidden = false;
+      } else {
+        msg.textContent = d.error || 'That did not work.';
+        if (d.code === 'bad_pin') { $('pcCur').value = ''; $('pcCur').focus(); }
+      }
+    }, function () { $('pcSave').disabled = false; msg.textContent = 'Cannot reach the jukebox.'; });
   });
   var volTimer = 0;
   $('quietAuto').addEventListener('click', function () { pickQuiet('auto'); });

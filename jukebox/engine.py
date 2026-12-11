@@ -10,6 +10,7 @@ import json
 import math
 import os
 import random
+import re
 import secrets
 import threading
 import time
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .config import (DEFAULT_KIOSK_IDLE, DEFAULT_NAME, DEFAULT_QUIET_END, DEFAULT_QUIET_START, DEFAULT_QUIET_VOLUME,
+from .config import (DEFAULT_KIOSK_IDLE, DEFAULT_PIN, DEFAULT_NAME, DEFAULT_QUIET_END, DEFAULT_QUIET_START, DEFAULT_QUIET_VOLUME,
                      fmt_clock)
 from .library import decade_label
 
@@ -121,6 +122,7 @@ class Engine:
         self.name = DEFAULT_NAME  # the arcade's name; run.py sets it from the settings
         self.kiosk_idle_minutes = DEFAULT_KIOSK_IDLE  # kiosk tablets go back to Home after this many quiet minutes (0 = never)
         self.tidy = None          # set by run.py: the "Tidy my library" helper
+        self.pin_saver = None     # set by run.py: writes a new host PIN into config.toml; returns a note, or raises OSError
         # Volume limits, set by run.py from config.toml (minutes after midnight for the times).
         self.quiet_enabled = False
         self.quiet_start = DEFAULT_QUIET_START
@@ -432,25 +434,51 @@ class Engine:
 
     # ---------- host ----------
 
+    def _check_pin(self, pin, ip: str) -> None:
+        """Raise unless the PIN is right. Wrong guesses are counted, and too many lock that address out for a minute."""
+        now = self.clock()
+        record = self._login_fails.get(ip)
+        if record and record["until"] > now:
+            raise EngineError("locked", "Too many wrong PINs. Wait a minute and try again.", 429)
+        if isinstance(pin, str) and hmac.compare_digest(pin.encode(), self.host_pin.encode()):
+            self._login_fails.pop(ip, None)
+            return
+        record = self._login_fails.setdefault(ip, {"n": 0, "first": now, "until": 0.0})
+        if now - record["first"] > self.LOGIN_WINDOW:
+            record.update(n=0, first=now)
+        record["n"] += 1
+        if record["n"] >= self.LOGIN_MAX_FAILS:
+            record.update(until=now + self.LOGIN_LOCK, n=0, first=now)
+        raise EngineError("bad_pin", "That PIN is not right.", 403)
+
     def host_login(self, pin, ip: str) -> str:
         with self.lock:
+            self._check_pin(pin, ip)
             now = self.clock()
-            record = self._login_fails.get(ip)
-            if record and record["until"] > now:
-                raise EngineError("locked", "Too many wrong PINs. Wait a minute and try again.", 429)
-            if isinstance(pin, str) and hmac.compare_digest(pin.encode(), self.host_pin.encode()):
-                self._login_fails.pop(ip, None)
-                self.tokens = {t: exp for t, exp in self.tokens.items() if exp > now}
-                token = secrets.token_hex(16)
-                self.tokens[token] = now + self.HOST_TOKEN_TTL
-                return token
-            record = self._login_fails.setdefault(ip, {"n": 0, "first": now, "until": 0.0})
-            if now - record["first"] > self.LOGIN_WINDOW:
-                record.update(n=0, first=now)
-            record["n"] += 1
-            if record["n"] >= self.LOGIN_MAX_FAILS:
-                record.update(until=now + self.LOGIN_LOCK, n=0, first=now)
-            raise EngineError("bad_pin", "That PIN is not right.", 403)
+            self.tokens = {t: exp for t, exp in self.tokens.items() if exp > now}
+            token = secrets.token_hex(16)
+            self.tokens[token] = now + self.HOST_TOKEN_TTL
+            return token
+
+    def change_pin(self, token: str | None, current, new, ip: str) -> dict:
+        """Change the host PIN (the current one must be given again). Every other unlocked screen is locked."""
+        with self.lock:
+            self._check_pin(current, ip)
+            if not isinstance(new, str) or not re.fullmatch(r"[0-9]{4,8}", new):
+                raise EngineError("bad_new_pin", "The new PIN must be 4 to 8 digits.", 400)
+            if new == DEFAULT_PIN:
+                raise EngineError("bad_new_pin", f"{DEFAULT_PIN} is the well-known default. Pick a different PIN.", 400)
+            self.host_pin = new
+            self.tokens = {t: exp for t, exp in self.tokens.items() if t == token}
+            saved, note = False, "The PIN is changed until the jukebox restarts, but there is no settings file to save it in."
+            if self.pin_saver is not None:
+                try:
+                    note = self.pin_saver(new) or ""
+                    saved = True
+                except (OSError, ValueError) as exc:
+                    note = (f"The PIN is changed for now, but it could not be saved to the settings file ({exc}). "
+                            "Put host_pin = \"" + new + "\" in config.toml yourself, or the old PIN comes back after a restart.")
+            return {"saved": saved, "note": note}
 
     def is_host(self, token: str | None) -> bool:
         with self.lock:
